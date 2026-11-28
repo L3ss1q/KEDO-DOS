@@ -1,13 +1,12 @@
+
 ; KEDO BIOS boot sector
 ; Relocates to 0000:0600, then loads 70 sectors of kernel data from
 ; disk sectors 2-18, followed by the next three track-bounded chunks.
-; The filesystem snapshot is reserved at CHS 2/0/1 (LBA 72), outside this load.
+; The filesystem snapshot is reserved at CHS 2/0/1 (LBA 72).
 bits 16
 org 0x0600
 
 boot_entry:
-    ; BIOS entered at 0000:7C00. Copy this sector below the BIOS data area
-    ; before loading the kernel over the original 0000:7C00 location.
     cli
     xor ax, ax
     mov ds, ax
@@ -28,6 +27,9 @@ relocated:
     sti
     cld
     mov [boot_drive], dl
+
+    ; B3: Startup beep
+    call startup_beep
 
     mov si, boot_message
     call print_string
@@ -75,9 +77,43 @@ relocated:
     mov dl, [boot_drive]
     jmp 0x0000:0x1000
 
+; ---------------- B3 Startup beep ----------------
+startup_beep:
+    push ax
+    push cx
+
+    ; Configure PIT channel 2 for approximately 1000 Hz.
+    mov al, 0xB6
+    out 0x43, al
+
+    mov ax, 1193
+    out 0x42, al
+    mov al, ah
+    out 0x42, al
+
+    ; Enable PC speaker.
+    in al, 0x61
+    or al, 3
+    out 0x61, al
+
+    ; Short delay while the speaker sounds.
+    mov cx, 0xFFFF
+.wait:
+    loop .wait
+
+    ; Disable PC speaker.
+    in al, 0x61
+    and al, 0xFC
+    out 0x61, al
+
+    pop cx
+    pop ax
+    ret
+
 disk_error:
     mov si, error_message
     call print_string
+
 halt:
     cli
     hlt
