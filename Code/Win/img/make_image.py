@@ -35,13 +35,14 @@ SNAPSHOT_SECTORS = 10
 IMAGE_SIZE = SECTOR_SIZE * FLOPPY_SECTORS
 
 BOOT_CANDIDATES = (
-    "kedo_boot.asm",
+    "kaboot.asm",
     "boot/boot.asm",
     "boot.asm",
     "b.asm",
 )
+
 KERNEL_CANDIDATES = (
-    "kedo_kernel.asm",
+    "kakern.asm",
     "kernel/kernel.asm",
     "kernel.asm",
     "k.asm",
