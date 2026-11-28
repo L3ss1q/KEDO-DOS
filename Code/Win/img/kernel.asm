@@ -465,6 +465,18 @@ puts:
 
 ; Print a string using the attribute in BL.
 ; Uses BIOS INT 10h AH=13h.
+
+; ---------------- Colored Console ----------------
+; Prints individual characters with explicit attributes.
+; Handles CR/LF without displaying control-character garbage.
+; Does not modify the normal console color.
+
+
+; ---------------- Colored Console ----------------
+; Prints individual characters with explicit attributes.
+; Handles CR/LF without displaying control-character garbage.
+; Does not modify the normal console color.
+
 puts_color:
     push ax
     push bx
@@ -473,37 +485,76 @@ puts_color:
     push si
     push di
     push bp
-    push es
 
     mov [output_color], bl
-    mov di, si
-    xor cx, cx
 
-.count:
-    cmp byte [di], 0
-    je .count_done
-    inc di
-    inc cx
-    jmp .count
+.next_char:
+    lodsb
+    test al, al
+    jz .done
 
-.count_done:
-    jcxz .done
+    cmp al, 13
+    je .carriage_return
 
+    cmp al, 10
+    je .line_feed
+
+    ; Get current cursor position.
+    push ax
     mov ah, 0x03
     mov bh, 0
     int 0x10
+    pop ax
 
-    mov bp, si
-    push ds
-    pop es
-
-    mov ax, 0x1301
+    ; Write one character with the requested attribute.
+    mov ah, 0x09
     mov bh, 0
     mov bl, [output_color]
+    mov cx, 1
     int 0x10
 
+    ; Advance cursor manually.
+    inc dl
+    cmp dl, 80
+    jb .set_cursor
+
+    xor dl, dl
+    inc dh
+    jmp .check_scroll
+
+.carriage_return:
+    mov ah, 0x03
+    mov bh, 0
+    int 0x10
+    xor dl, dl
+    jmp .set_cursor
+
+.line_feed:
+    mov ah, 0x03
+    mov bh, 0
+    int 0x10
+    inc dh
+
+.check_scroll:
+    cmp dh, 25
+    jb .set_cursor
+
+    ; Scroll one line upward.
+    mov ax, 0x0601
+    mov bh, 0x07
+    mov cx, 0x0000
+    mov dx, 0x184F
+    int 0x10
+
+    mov dh, 24
+
+.set_cursor:
+    mov ah, 0x02
+    mov bh, 0
+    int 0x10
+    jmp .next_char
+
 .done:
-    pop es
     pop bp
     pop di
     pop si
@@ -520,6 +571,7 @@ puts_warning:
 puts_error:
     mov bl, 0x0C
     jmp puts_color
+
 
 read_line:
     ; DI=destination, CX=max bytes excluding NUL.
